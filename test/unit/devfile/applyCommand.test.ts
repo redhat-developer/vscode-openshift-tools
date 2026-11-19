@@ -4,12 +4,17 @@
  *-----------------------------------------------------------------------------------------------*/
 
 import * as chai from 'chai';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as sinon from 'sinon';
 import sinonChai from 'sinon-chai';
 import * as path from 'path';
+import * as vscode from 'vscode';
 import * as yaml from 'js-yaml';
+import { KubeConfig } from '@kubernetes/client-node';
 import { DeployedResource } from '../../../src/devfile/componentTypeDescription';
 import { ApplyCommandExecutor, debugEcho } from '../../../src/devfile/applyCommand';
+import { KubeConfigInfo } from '../../../src/util/kubeUtils';
 
 const { expect } = chai;
 chai.use(sinonChai);
@@ -654,6 +659,131 @@ spec:
 
         teardown(() => {
             ApplyCommandExecutor.resetImageNameMap();
+        });
+    });
+
+    suite('patchServiceBindings()', () => {
+        let componentPath: string;
+        let showWarning: sinon.SinonStub;
+
+        setup(() => {
+            componentPath = fs.mkdtempSync(path.join(os.tmpdir(), 'patchbindings-'));
+            showWarning = sandbox.stub(vscode.window, 'showWarningMessage');
+            sandbox.stub(KubeConfigInfo.prototype, 'getEffectiveKubeConfig').returns({
+                currentContext: 'test-context',
+                getCurrentCluster: () => ({ server: 'https://cluster-a' }),
+                makeApiClient: () => undefined,
+            } as unknown as KubeConfig);
+            sandbox.stub(KubeConfigInfo.prototype, 'findContext').returns({
+                name: 'test-context',
+                cluster: 'cluster',
+                user: 'user',
+                namespace: 'ns-a',
+            });
+        });
+
+        teardown(() => {
+            fs.rmSync(componentPath, { recursive: true, force: true });
+        });
+
+        /** Writes a bindstate.json whose context key matches the stubbed cluster/namespace. */
+        function writeBindings(bindings: unknown[]): void {
+            const dir = path.join(componentPath, '.openshift-toolkit');
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(
+                path.join(dir, 'bindstate.json'),
+                JSON.stringify({
+                    version: 1,
+                    contexts: { 'https://cluster-a/ns-a': { bindings } },
+                }),
+                'utf-8',
+            );
+        }
+
+        function record(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+            return {
+                name: 'my-binding',
+                mode: 'projection',
+                secretName: 'db-secret',
+                service: {
+                    apiVersion: 'example.dev/v1beta1',
+                    kind: 'Database',
+                    name: 'db1',
+                    namespace: 'ns-a',
+                },
+                workload: { kind: 'Deployment', name: 'app' },
+                createdAt: '2026-01-01T00:00:00.000Z',
+                ...overrides,
+            };
+        }
+
+        function deployment(name: string): string {
+            return [
+                'apiVersion: apps/v1',
+                'kind: Deployment',
+                'metadata:',
+                `  name: ${name}`,
+                'spec:',
+                '  template:',
+                '    spec:',
+                '      containers:',
+                '        - name: main',
+                `          image: ${name}:latest`,
+            ].join('\n');
+        }
+
+        const twoWorkloadManifest = `${deployment('app')}\n---\n${deployment('worker')}`;
+
+        function volumesOf(manifest: string, name: string): any[] {
+            const doc = (yaml.loadAll(manifest) as any[]).find((item) => item?.metadata?.name === name);
+            return doc?.spec?.template?.spec?.volumes ?? [];
+        }
+
+        test('projects only onto the recorded workload when it matches the manifest', async () => {
+            writeBindings([record()]);
+
+            const result = await ApplyCommandExecutor.patchServiceBindings(twoWorkloadManifest, componentPath);
+
+            expect(volumesOf(result, 'app')).to.have.lengthOf(1);
+            expect(volumesOf(result, 'app')[0].name).to.equal('servicebinding-my-binding');
+            expect(volumesOf(result, 'worker')).to.be.empty;
+            expect(showWarning).to.not.have.been.called;
+        });
+
+        test('falls back to the single workload when the recorded workload is not in the manifest', async () => {
+            writeBindings([record({ workload: { kind: 'Deployment', name: 'renamed' } })]);
+
+            const result = await ApplyCommandExecutor.patchServiceBindings(deployment('other'), componentPath);
+
+            expect(volumesOf(result, 'other')).to.have.lengthOf(1);
+            expect(showWarning).to.not.have.been.called;
+        });
+
+        test('applies to every workload and warns once when no workload matches', async () => {
+            writeBindings([record({ workload: { kind: 'Deployment', name: 'ghost' } })]);
+
+            const result = await ApplyCommandExecutor.patchServiceBindings(twoWorkloadManifest, componentPath);
+            await ApplyCommandExecutor.patchServiceBindings(twoWorkloadManifest, componentPath);
+
+            expect(volumesOf(result, 'app')).to.have.lengthOf(1);
+            expect(volumesOf(result, 'worker')).to.have.lengthOf(1);
+            expect(showWarning).to.have.been.calledOnce;
+            expect(showWarning.firstCall.args[0]).to.contain('my-binding');
+        });
+
+        test('leaves CR-mode bindings to the cluster reconciler', async () => {
+            writeBindings([record({ mode: 'cr' })]);
+
+            const result = await ApplyCommandExecutor.patchServiceBindings(twoWorkloadManifest, componentPath);
+
+            expect(result).to.equal(twoWorkloadManifest);
+            expect(showWarning).to.not.have.been.called;
+        });
+
+        test('returns the manifest unchanged when no bindings are recorded', async () => {
+            const result = await ApplyCommandExecutor.patchServiceBindings(twoWorkloadManifest, componentPath);
+
+            expect(result).to.equal(twoWorkloadManifest);
         });
     });
 });
