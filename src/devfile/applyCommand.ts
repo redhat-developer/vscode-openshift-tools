@@ -14,6 +14,8 @@ import { Oc } from '../oc/ocWrapper';
 import { KubernetesVariant } from '../oc/types';
 import { ToolsConfig } from '../tools';
 import { Apply, DeployedResource } from './componentTypeDescription';
+import { applyServiceBindings, isProjectableWorkload } from '../k8s/servicebinding/bindingProjection';
+import { BindingRecord, loadBindingRecords } from '../k8s/servicebinding/bindingStateFile';
 import { getOpenShiftRegistryUrl, resolveClusterPlatform } from '../util/kubeUtils';
 import { ComponentWorkspaceFolder } from './workspace';
 import { TokenStore } from '../util/credentialManager';
@@ -162,6 +164,11 @@ export class ApplyCommandExecutor {
         }
 
         resolvedManifest = this.ensureManagedByLabel(resolvedManifest);
+
+        // re-apply service bindings recorded for this component: the deploy
+        // manifest is applied as-is, which would otherwise omit client-side
+        // (projection-mode) bindings
+        resolvedManifest = await this.patchServiceBindings(resolvedManifest, devfileDir);
 
         let patchedContainers: string[] = [];
         if (this.locallyLoadedImages.size > 0) {
@@ -520,6 +527,109 @@ export class ApplyCommandExecutor {
             registryKey: registryKey || undefined,
             pullSecretWarning: pullSecretWarning || undefined,
         };
+    }
+
+    /** Components already warned about an unmatchable binding, so a deploy warns only once. */
+    private static readonly warnedUnmatchableBindings = new Set<string>();
+
+    /**
+     * Patches the workload documents of the given manifest with the service
+     * bindings recorded for the component (projection mode only; CR-mode
+     * bindings are reconciled by the cluster). Each binding is projected only
+     * onto the workload it was created for (recorded in the binding state), so
+     * its Secret is never exposed to unrelated workloads of the component.
+     * Returns the manifest unchanged when no bindings are recorded, the
+     * manifest has no workloads, or it cannot be parsed.
+     *
+     * @param manifestContent the manifest to patch
+     * @param componentPath the root path of the component
+     * @returns the patched manifest
+     */
+    public static async patchServiceBindings(manifestContent: string, componentPath: string): Promise<string> {
+        const bindings = (await loadBindingRecords(componentPath))
+            .filter((binding) => binding.mode === 'projection');
+
+        if (bindings.length === 0) {
+            return manifestContent;
+        }
+
+        try {
+            const docs = yaml.loadAll(manifestContent);
+            const workloads: Record<string, any>[] = docs.filter(isProjectableWorkload);
+
+            if (workloads.length === 0) {
+                return manifestContent;
+            }
+
+            // Assign each binding to the workload(s) it may be projected onto:
+            //  - recorded workload present in the manifest → that workload only;
+            //  - no match, but a single workload → that workload: there is no
+            //    unrelated workload to expose it to, and this keeps re-apply
+            //    working when the workload was renamed between bind and deploy
+            //    or the binding was created in dev mode (where the workload
+            //    carries the devfile name), which is also the case for the dev
+            //    path — it builds exactly one Deployment;
+            //  - no match, several workloads → every workload of this component
+            //    (bindings are component-scoped), with a one-time warning.
+            const assignments = new Map<Record<string, any>, BindingRecord[]>();
+
+            const assign = (workload: Record<string, any>, record: BindingRecord): void => {
+                const records = assignments.get(workload);
+                if (records) {
+                    records.push(record);
+                } else {
+                    assignments.set(workload, [record]);
+                }
+            };
+
+            for (const record of bindings) {
+                const recorded = record.workload;
+                const target = recorded
+                    ? workloads.find(
+                          (doc) =>
+                              doc.kind === recorded.kind && doc.metadata?.name === recorded.name,
+                      )
+                    : undefined;
+
+                if (target) {
+                    assign(target, record);
+                } else if (workloads.length === 1) {
+                    assign(workloads[0], record);
+                } else {
+                    for (const workload of workloads) {
+                        assign(workload, record);
+                    }
+                    this.warnUnmatchableBinding(componentPath, record);
+                }
+            }
+
+            for (const [workload, records] of assignments) {
+                applyServiceBindings(workload.spec.template.spec, records);
+            }
+
+            return docs.map(doc => yaml.dump(doc, { noRefs: true })).join('---\n');
+        } catch {
+            return manifestContent;
+        }
+    }
+
+    /**
+     * Warns (once per binding and component) that a recorded binding could not
+     * be matched to a workload of the deploy manifest and is therefore applied
+     * to every workload of the component.
+     *
+     * @param componentPath the root path of the component
+     * @param record the binding that could not be matched
+     */
+    private static warnUnmatchableBinding(componentPath: string, record: BindingRecord): void {
+        const key = `${componentPath}:${record.name}`;
+        if (ApplyCommandExecutor.warnedUnmatchableBindings.has(key)) {
+            return;
+        }
+        ApplyCommandExecutor.warnedUnmatchableBindings.add(key);
+        void window.showWarningMessage(
+            `Service binding '${record.name}' could not be matched to a workload in the deploy manifest; applying it to all of the component's workloads.`,
+        );
     }
 
     public static ensureManagedByLabel(manifestContent: string): string {
