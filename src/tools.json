@@ -130,43 +130,43 @@
         "description": "Helm CLI tool",
         "vendor": "The Helm Project",
         "name": "helm",
-        "version": "4.3.2",
-        "versionRange": "^4.3.2",
-        "versionRangeLabel": "version >= 4.3.2",
+        "version": "4.3.3",
+        "versionRange": "^4.3.3",
+        "versionRangeLabel": "version >= 4.3.3",
         "dlFileName": "helm",
         "filePrefix": "",
         "platform": {
             "win32": {
-                "url": "https://get.helm.sh/helm-v4.3.2-windows-amd64.zip",
-                "sha256sum": "77c5c782aaef1abbfafe75b88412d2b6df8e4a36d14522273397f0d02c6ecc29",
+                "url": "https://get.helm.sh/helm-v4.3.3-windows-amd64.zip",
+                "sha256sum": "ba71dfd72058f833fdbda342c8679afe934e5685b453c8adb5eea32ed56b8d18",
                 "dlFileName": "helm-windows-amd64.zip",
                 "cmdFileName": "helm.exe",
                 "filePrefix": "windows-amd64/"
             },
             "darwin": {
-                "url": "https://get.helm.sh/helm-v4.3.2-darwin-amd64.tar.gz",
-                "sha256sum": "9e0068e9ae18c441d27388190ee7f53ae65eba44bfe910b40bdac44c4b51fa71",
+                "url": "https://get.helm.sh/helm-v4.3.3-darwin-amd64.tar.gz",
+                "sha256sum": "5507653dc84c6df03802241446486777b421737ea15cf16f5bc59db8b31244fe",
                 "dlFileName": "helm-darwin-amd64.tar.gz",
                 "cmdFileName": "helm",
                 "filePrefix": "darwin-amd64/"
             },
             "darwin-arm64": {
-                "url": "https://get.helm.sh/helm-v4.3.2-darwin-arm64.tar.gz",
-                "sha256sum": "6f3421de3a8cc2ac578c8cfb33b8edde290dde2871bc1bab12e24f2e5caeaa90",
+                "url": "https://get.helm.sh/helm-v4.3.3-darwin-arm64.tar.gz",
+                "sha256sum": "f9159afca8952e25e7fd4f9b74b07cb402b11a6c38c5366f930cfd2ef27f5462",
                 "dlFileName": "helm-darwin-arm64.tar.gz",
                 "cmdFileName": "helm",
                 "filePrefix": "darwin-arm64/"
             },
             "linux": {
-                "url": "https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz",
-                "sha256sum": "d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983",
+                "url": "https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz",
+                "sha256sum": "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656",
                 "dlFileName": "helm-linux-amd64.tar.gz",
                 "cmdFileName": "helm",
                 "filePrefix": "linux-amd64/"
             },
             "linux-arm64": {
-                "url": "https://get.helm.sh/helm-v4.3.2-linux-arm64.tar.gz",
-                "sha256sum": "df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0",
+                "url": "https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz",
+                "sha256sum": "4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637",
                 "dlFileName": "helm-linux-arm64.tar.gz",
                 "cmdFileName": "helm",
                 "filePrefix": "linux-arm64/"
