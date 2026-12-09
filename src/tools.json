@@ -4,39 +4,39 @@
         "vendor": "Red Hat, Inc.",
         "name": "oc",
         "cmdFileName": "oc",
-        "version": "5.0.3",
-        "versionRange": "^5.0.3",
-        "versionRangeLabel": "version >= 5.0.3 and < 5.0.0",
+        "version": "5.0.4",
+        "versionRange": "^5.0.4",
+        "versionRangeLabel": "version >= 5.0.4 and < 5.0.0",
         "filePrefix": "",
         "platform": {
             "win32": {
-                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.3/openshift-client-windows-5.0.3.zip",
-                "sha256sum": "6823f8b3bde8cce5a640c0881d0576c51facaac429523c99377a5d2f60f9a8e8",
-                "dlFileName": "openshift-client-windows-5.0.3.zip",
+                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.4/openshift-client-windows-5.0.4.zip",
+                "sha256sum": "7d8260276de2c222a56761dcbbec276c1a19d74b10d0b0854f6ad7183540d456",
+                "dlFileName": "openshift-client-windows-5.0.4.zip",
                 "cmdFileName": "oc.exe"
             },
             "darwin": {
-                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.3/openshift-client-mac-5.0.3.tar.gz",
-                "sha256sum": "99ab1771c760ebf2c58268270811dc0742cfdff07e30c9d15e3d10d7f67bb4a1",
-                "dlFileName": "openshift-client-mac-5.0.3.tar.gz",
+                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.4/openshift-client-mac-5.0.4.tar.gz",
+                "sha256sum": "8cbf89c96332b0c118be74d1bc7b5a12e8020350067a6c5f2fefa81eee81e92c",
+                "dlFileName": "openshift-client-mac-5.0.4.tar.gz",
                 "cmdFileName": "oc"
             },
             "darwin-arm64": {
-                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.3/openshift-client-mac-arm64-5.0.3.tar.gz",
-                "sha256sum": "a2295f3b98d7dac67c94c9e8f54a3436101e73ab900576118de717e76d5159c7",
-                "dlFileName": "openshift-client-mac-arm64-5.0.3.tar.gz",
+                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.4/openshift-client-mac-arm64-5.0.4.tar.gz",
+                "sha256sum": "3c1452b10f22ecfda7efe3534d53cb776a59e1a03bd268f1643b214d55df6d96",
+                "dlFileName": "openshift-client-mac-arm64-5.0.4.tar.gz",
                 "cmdFileName": "oc"
             },
             "linux": {
-                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.3/openshift-client-linux-5.0.3.tar.gz",
-                "sha256sum": "2ff356aaca6da32c111b9198614d85c128ff5e9f7e6ba0e397b54f8505d50dee",
-                "dlFileName": "openshift-client-linux-5.0.3.tar.gz",
+                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.4/openshift-client-linux-5.0.4.tar.gz",
+                "sha256sum": "c7a79ec95aacd02d78b0fa4fca447a8907c5f550cefd24d532ee4e54348a0bf7",
+                "dlFileName": "openshift-client-linux-5.0.4.tar.gz",
                 "cmdFileName": "oc"
             },
             "linux-arm64": {
-                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.3/openshift-client-linux-arm64-5.0.3.tar.gz",
-                "sha256sum": "40c729e73a2ef785c08a46464aa0c17229743836dd545b2f8b8c9aaf71bbb436",
-                "dlFileName": "openshift-client-linux-arm64-5.0.3.tar.gz",
+                "url": "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/5.0.4/openshift-client-linux-arm64-5.0.4.tar.gz",
+                "sha256sum": "418472ec89b76f6dbad4c688d525ef4344f273c4ae939bc086d3a1dd37d2f93d",
+                "dlFileName": "openshift-client-linux-arm64-5.0.4.tar.gz",
                 "cmdFileName": "oc"
             }
         }
