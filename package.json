@@ -178,7 +178,7 @@
 		"react": "^19.3.1",
 		"react-copy-to-clipboard": "^5.1.0",
 		"react-dom": "^19.3.1",
-		"react-error-boundary": "^6.1.6",
+		"react-error-boundary": "^6.1.7",
 		"react-phone-input-2": "^2.14.0",
 		"react-scroll-to-top": "^3.1.0",
 		"rxjs": "^7.8.2",
