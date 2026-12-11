@@ -160,7 +160,7 @@
 		"globals": "^17.15.0",
 		"got": "^16.2.0",
 		"ignore": "^7.0.17",
-		"js-yaml": "^5.5.0",
+		"js-yaml": "^5.6.0",
 		"json-schema": "^0.4.0",
 		"json-to-ast": "^2.1.0",
 		"leasot": "^14.4.0",
@@ -205,10 +205,10 @@
 		"braces": "npm:@franciscosolis/braces@^3.1.1",
 		"cross-spawn": "^7.1.2",
 		"diff": "^9.0.0",
-		"glob": "^15.0.0",
-		"js-yaml": "^5.5.0",
-		"minimatch": "^11.0.10",
-		"tar": "^8.1.2",
+		"glob": "^15.0.3",
+		"js-yaml": "^5.6.0",
+		"minimatch": "^11.0.12",
+		"tar": "^8.1.7",
 		"tar-fs": "^3.1.4"
 	},
 	"activationEvents": [
