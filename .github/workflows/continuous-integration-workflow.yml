@@ -143,6 +143,37 @@ jobs:
           # warm up podman storage and fail fast if the runtime is broken
           podman info > /dev/null
 
+      # Runners are ephemeral, so podman storage never survives a run: persist the
+      # integration test's base image across runs. On a miss pull from mirror.gcr.io
+      # (same content, anonymous) instead of docker.io, whose anonymous pulls from
+      # runner IPs are intermittently refused ("unable to retrieve auth token").
+      # The key hashes the test file, so editing its FROM line re-rolls the cache.
+      - name: Restore cached test image
+        id: restore-test-image
+        if: (success() || failure()) && runner.os == 'Linux'
+        uses: actions/cache/restore@v6
+        with:
+          path: /tmp/podman-test-image.tar.gz
+          key: podman-test-image-${{ hashFiles('test/integration/inner-loop/podmanDevPlatform.test.ts') }}
+
+      - name: Ensure test image is available in podman
+        if: (success() || failure()) && runner.os == 'Linux'
+        run: |
+          set -e
+          IMG=docker.io/library/node:22-alpine
+          if podman image exists "$IMG"; then exit 0; fi
+          if [ -f /tmp/podman-test-image.tar.gz ] && podman load -i /tmp/podman-test-image.tar.gz; then exit 0; fi
+          podman pull mirror.gcr.io/library/node:22-alpine || podman pull "$IMG"
+          podman tag mirror.gcr.io/library/node:22-alpine "$IMG" || true
+          podman save "$IMG" | gzip > /tmp/podman-test-image.tar.gz
+
+      - name: Save test image cache
+        if: (success() || failure()) && runner.os == 'Linux' && steps.restore-test-image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: /tmp/podman-test-image.tar.gz
+          key: ${{ steps.restore-test-image.outputs.cache-primary-key }}
+
       # Runs regardless of whether the non-cluster UI tests passed - each npm script
       # launches its own fresh VS Code/browser session, so a crash or failure in the
       # non-cluster suite doesn't take the cluster suite's results down with it.

@@ -89,7 +89,7 @@ suite('devfile/inner-loop/podmanDevPlatform.ts', function () {
         platform = new PodmanDevPlatform();
 
         // Build test image for the integration tests
-        const dockerfile = `FROM node:18-alpine
+        const dockerfile = `FROM node:22-alpine
 WORKDIR /projects
 USER 1001`;
         const dockerfilePath = path.join(componentPath, 'Dockerfile');
