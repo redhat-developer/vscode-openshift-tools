@@ -123,7 +123,7 @@
 		"@types/vscode": "1.82.0",
 		"@typescript-eslint/eslint-plugin": "^8.76.0",
 		"@typescript-eslint/parser": "^8.76.0",
-		"@typescript/native": "npm:typescript@^7.0.2",
+		"@typescript/native": "npm:typescript@^7.1.2",
 		"@uiw/codemirror-theme-github": "^4.25.14",
 		"@uiw/codemirror-theme-vscode": "^4.25.14",
 		"@uiw/react-codemirror": "^4.25.14",
