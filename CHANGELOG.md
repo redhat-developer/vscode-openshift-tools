@@ -1,8 +1,37 @@
 # Change Log
 
-## Unreleased
+## 1.22.0 (December 22, 2026)
 
- * [CRW-13625](https://redhat.atlassian.net/browse/CRW-13625) The odo CLI tool is **removed** from the extension: it is no longer bundled or used, as all odo-dependent functionality is now implemented with `oc` and the Kubernetes API. Devfile registries are stored in the new `openshiftToolkit.devfileRegistries` setting (migrated automatically from `~/.odo/preference.yaml` on first activation), and the extension state files moved from the `.odo/` directory to `.openshift-toolkit/` (state written by older versions is still recognized).
+ * [#4320](https://github.com/redhat-developer/vscode-openshift-tools/issues/4320) The odo CLI tool is **removed** from the extension: it is no longer bundled or used, as all odo-dependent functionality is now implemented with `oc` and the Kubernetes API, completing the migration of the odo commands to native TypeScript implementations. Devfile registries are stored in the new `openshiftToolkit.devfileRegistries` setting (migrated automatically from `~/.odo/preference.yaml` on first activation), and the extension state files are moved from the `.odo/` directory to `.openshift-toolkit/` (state written by older versions is still recognized).
+ * [#5788](https://github.com/redhat-developer/vscode-openshift-tools/issues/5788) The `odo init` command is replaced with a native TypeScript implementation ([#5864](https://github.com/redhat-developer/vscode-openshift-tools/pull/5864))
+ * [#5747](https://github.com/redhat-developer/vscode-openshift-tools/issues/5747) The `odo describe component` command is replaced with a native TypeScript implementation ([#5726](https://github.com/redhat-developer/vscode-openshift-tools/pull/5726))
+ * [#5776](https://github.com/redhat-developer/vscode-openshift-tools/issues/5776) The `odo run` command is replaced with a native TypeScript implementation ([#5843](https://github.com/redhat-developer/vscode-openshift-tools/pull/5843))
+ * [#4482](https://github.com/redhat-developer/vscode-openshift-tools/issues/4482) The `odo deploy`/`odo undeploy` commands are replaced with native TypeScript implementations ([#5944](https://github.com/redhat-developer/vscode-openshift-tools/pull/5944))
+ * [#4541](https://github.com/redhat-developer/vscode-openshift-tools/issues/4541) The `odo dev`/`odo dev --debug` commands are replaced with a native TypeScript engine ([#6097](https://github.com/redhat-developer/vscode-openshift-tools/pull/6097))
+ * [#5772](https://github.com/redhat-developer/vscode-openshift-tools/pull/5772) The `odo delete component configuration` command is replaced with a native TypeScript implementation
+ * [#5890](https://github.com/redhat-developer/vscode-openshift-tools/pull/5890) The `Show ODO Version` command is replaced with a native implementation
+ * [#6244](https://github.com/redhat-developer/vscode-openshift-tools/issues/6244) The ODO migration is finished and the remaining usages are cleaned up ([#6246](https://github.com/redhat-developer/vscode-openshift-tools/pull/6246))
+ * [#4682](https://github.com/redhat-developer/vscode-openshift-tools/issues/4682) The "Bind Service" feature now uses the `servicebinding.io` API instead of the deprecated Service Binding Operator ([#6293](https://github.com/redhat-developer/vscode-openshift-tools/pull/6293))
+ * [#5957](https://github.com/redhat-developer/vscode-openshift-tools/pull/5957) Component deployment to Kind/Minikube and OpenShift/K8s clusters is added
+ * [#5980](https://github.com/redhat-developer/vscode-openshift-tools/pull/5980) The devfile parent reference is preserved during component initialization
+ * [#5942](https://github.com/redhat-developer/vscode-openshift-tools/pull/5942) Devfile stack extra files are downloaded during component initialization
+ * [#5906](https://github.com/redhat-developer/vscode-openshift-tools/pull/5906) Migrated to React 19 and updated TypeScript 6 configurations ([#5907](https://github.com/redhat-developer/vscode-openshift-tools/pull/5907))
+ * [#6378](https://github.com/redhat-developer/vscode-openshift-tools/pull/6378) Bumped TypeScript 7 (`@typescript/native`) to ^7.1.2
+ * [#5952](https://github.com/redhat-developer/vscode-openshift-tools/pull/5952) Migrated file watchers from `fs.watch` to the VS Code FileSystemWatcher API
+ * [#3025](https://github.com/redhat-developer/vscode-openshift-tools/issues/3025) Code coverage tooling is migrated from istanbul to nyc ([#6243](https://github.com/redhat-developer/vscode-openshift-tools/pull/6243))
+ * [#5859](https://github.com/redhat-developer/vscode-openshift-tools/pull/5859) Cluster availability validation and TLS handling for cluster ping are improved ([#5860](https://github.com/redhat-developer/vscode-openshift-tools/pull/5860), [#5861](https://github.com/redhat-developer/vscode-openshift-tools/pull/5861))
+ * [#5968](https://github.com/redhat-developer/vscode-openshift-tools/pull/5968) Added `ToolNotFoundError` for clear diagnostics when CLI tools are missing
+ * [#5697](https://github.com/redhat-developer/vscode-openshift-tools/issues/5697) Fixed: Application Explorer renders an empty namespace and crashes with `Cannot read properties of undefined (reading 'replicas')` for DevWorkspace resources ([#5698](https://github.com/redhat-developer/vscode-openshift-tools/pull/5698))
+ * [#5557](https://github.com/redhat-developer/vscode-openshift-tools/issues/5557) Fixed: WebViews are not loading on Windows ([#5558](https://github.com/redhat-developer/vscode-openshift-tools/pull/5558))
+ * [#5837](https://github.com/redhat-developer/vscode-openshift-tools/pull/5837) Fixed: false-positive URL sanitization errors in Devfile and Helm list items ([#5838](https://github.com/redhat-developer/vscode-openshift-tools/pull/5838))
+ * [#5844](https://github.com/redhat-developer/vscode-openshift-tools/pull/5844) Fixed: false-positive URL sanitization errors in Serverless Functions and Helm integration ([#5845](https://github.com/redhat-developer/vscode-openshift-tools/pull/5845))
+ * [#5946](https://github.com/redhat-developer/vscode-openshift-tools/pull/5946) Fixed the devfile registry resource download to work with any registry
+ * [#5956](https://github.com/redhat-developer/vscode-openshift-tools/pull/5956) Fixed the URL hostname parsing used for registry validation
+ * [#5856](https://github.com/redhat-developer/vscode-openshift-tools/pull/5856) Fixed the Devfile Registry to reject unauthorized registries
+ * [#6284](https://github.com/redhat-developer/vscode-openshift-tools/pull/6284) Fixed Dev on Podman for remote podman clients (podman machine, `CONTAINER_HOST`)
+ * [#6176](https://github.com/redhat-developer/vscode-openshift-tools/pull/6176) Fixed the stale namespace overwrite in `fixActiveProject` and pinned the Helm test namespace
+ * [#5966](https://github.com/redhat-developer/vscode-openshift-tools/pull/5966) Fixed the Watch Logs command hanging indefinitely — it is now cancellable
+ * [#5938](https://github.com/redhat-developer/vscode-openshift-tools/pull/5938) Fixed git clone error handling and consolidated the implementations
 
 ## 1.21.1 (November 4, 2025)
 
