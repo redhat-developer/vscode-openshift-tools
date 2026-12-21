@@ -38,6 +38,20 @@ jobs:
           echo "LATEST_TOOL_VERSION=$(echo ${LATEST_TOOL_RELEASE_RESP} | jq -r .tagName | sed 's|v||')" >> $GITHUB_ENV
           echo "LATEST_TOOL_URL=$(echo ${LATEST_TOOL_RELEASE_RESP} | jq -r .url)" >> $GITHUB_ENV
 
+      - name: Verify release has binary assets
+        if: ${{ (env.LATEST_TOOL_VERSION != '') }}
+        run: |
+          if [[ "${{ env.LATEST_TOOL_VERSION != env.REPO_ALIZER_VERSION }}" != "true" ]]; then
+            echo "Alizer already up to date (${{ env.REPO_ALIZER_VERSION }})"
+            exit 0
+          fi
+          assetCount=$(gh release --repo ${{ env.TOOL_REPO }} view ${{ env.LATEST_TOOL_RELEASE }} --json assets --jq '.assets | length')
+          if [[ "$assetCount" == "0" ]]; then
+            echo "::error title=Alizer release has no binaries::Release ${{ env.LATEST_TOOL_RELEASE }} (${{ env.LATEST_TOOL_URL }}) was published without binary assets - src/tools.json cannot be updated and no PR will be created. Signal upstream: https://github.com/devfile/api/issues/1799"
+            exit 1
+          fi
+          echo "Release ${{ env.LATEST_TOOL_RELEASE }} has $assetCount assets"
+
       - name: Find existing PR for Alizer version
         if: ${{ (env.LATEST_TOOL_VERSION != '') }}
         run: |
