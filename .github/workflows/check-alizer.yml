@@ -47,7 +47,7 @@ jobs:
           fi
           assetCount=$(gh release --repo ${{ env.TOOL_REPO }} view ${{ env.LATEST_TOOL_RELEASE }} --json assets --jq '.assets | length')
           if [[ "$assetCount" == "0" ]]; then
-            echo "::error title=Alizer release has no binaries::Release ${{ env.LATEST_TOOL_RELEASE }} (${{ env.LATEST_TOOL_URL }}) was published without binary assets - src/tools.json cannot be updated and no PR will be created. Signal upstream: https://github.com/devfile/api/issues/1799"
+            echo "::error title=Alizer release has no binaries::Release ${{ env.LATEST_TOOL_RELEASE }} (${{ env.LATEST_TOOL_URL }}) was published without binary assets - src/tools.json cannot be updated and no PR will be created. Check whether this is already reported at https://github.com/devfile/api/issues; if not, open a new issue there to signal the problem."
             exit 1
           fi
           echo "Release ${{ env.LATEST_TOOL_RELEASE }} has $assetCount assets"
