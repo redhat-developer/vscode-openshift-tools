@@ -1264,6 +1264,18 @@
 					"when": "false"
 				},
 				{
+					"command": "openshift.component.exitDevMode",
+					"when": "false"
+				},
+				{
+					"command": "openshift.component.showDevTerminal",
+					"when": "false"
+				},
+				{
+					"command": "openshift.component.dev.sync",
+					"when": "false"
+				},
+				{
 					"command": "openshift.component.dev.manual",
 					"when": "false"
 				},

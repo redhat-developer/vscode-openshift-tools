@@ -25,7 +25,7 @@ import sendTelemetry from '../telemetry';
 import { ChildProcessUtil, CliExitData, OpenshiftChannel } from '../util/childProcessUtil';
 import { Progress } from '../util/progress';
 import { Util as fs } from '../util/utils';
-import { vsCommand, VsCommandError } from '../vscommand';
+import { requireArgument, vsCommand, VsCommandError } from '../vscommand';
 import AddServiceBindingViewLoader, { ServiceBindingFormResponse } from '../webview/add-service-binding/addServiceBindingLoader';
 import CreateComponentLoader from '../webview/create-component/createComponentLoader';
 import { OpenShiftTerminalManager } from '../webview/openshift-terminal/openShiftTerminal';
@@ -217,6 +217,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.showDevTerminal')
     static showDevTerminal(context: ComponentWorkspaceFolder) {
+        requireArgument(context, 'component');
         componentStates.get(context.contextPath)?.devTerminal.focusTerminal();
     }
 
@@ -309,6 +310,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.dev.onPodman')
     static async devOnPodman(component: ComponentWorkspaceFolder) {
+        requireArgument(component, 'component');
         if (await Component.checkForPodman()) {
             return Component.devRunOn(component, 'podman');
         }
@@ -316,6 +318,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.dev.onPodman.manual')
     static async devOnPodmanManualRebuild(component: ComponentWorkspaceFolder) {
+        requireArgument(component, 'component');
         if (await Component.checkForPodman()) {
             return Component.devRunOn(component, 'podman', true);
         }
@@ -357,6 +360,7 @@ export class Component extends OpenShiftItem {
     @vsCommand('openshift.component.binding.add')
     @clusterRequired()
     static async addBinding(component: ComponentWorkspaceFolder) {
+        requireArgument(component, 'component');
         let bindableServices: KubernetesObject[] = [];
         await Progress.execFunctionWithProgress('Getting bindable services', async () => {
             bindableServices = await BindableService.Instance.getBindableServices();
@@ -451,6 +455,7 @@ export class Component extends OpenShiftItem {
     @vsCommand('openshift.component.binding.remove')
     @clusterRequired()
     static async removeBinding(component: ComponentWorkspaceFolder & { record?: BindingRecord }) {
+        requireArgument(component, 'component');
         const records = await loadBindingRecords(component.contextPath);
 
         if (records.length === 0) {
@@ -507,6 +512,7 @@ export class Component extends OpenShiftItem {
     @clusterRequired()
     @projectRequired()
     static async dev(component: ComponentWorkspaceFolder) {
+        requireArgument(component, 'component');
         return Component.devRunOn(component, undefined);
     }
 
@@ -514,6 +520,7 @@ export class Component extends OpenShiftItem {
     @clusterRequired()
     @projectRequired()
     static async devManual(component: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(component, 'component');
         await Component.devRunOn(component, undefined, true);
     }
 
@@ -587,6 +594,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.exitDevMode')
     static exitDevMode(component: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(component, 'component');
         const componentState = componentStates.get(component.contextPath)
         if (componentState?.devTerminal) {
             componentState.devTerminal.focusTerminal();
@@ -599,6 +607,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.forceExitDevMode')
     static async forceExitDevMode(component: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(component, 'component');
         const componentState = componentStates.get(component.contextPath)
         if (componentState?.devTerminal) {
             componentState.devTerminal.focusTerminal();
@@ -609,6 +618,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.dev.sync')
     static async syncDevFiles(component: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(component, 'component');
         try {
             await syncDevSession(component.contextPath);
         } catch (err) {
@@ -619,6 +629,7 @@ export class Component extends OpenShiftItem {
     @vsCommand('openshift.component.openInBrowser')
     @clusterRequired()
     static async openInBrowser(component: ComponentWorkspaceFolder): Promise<string | null | undefined> {
+        requireArgument(component, 'component');
         const componentDescription = await describeComponent(component.contextPath);
         if (componentDescription.devForwardedPorts?.length === 1) {
             const fp = componentDescription.devForwardedPorts[0];
@@ -645,6 +656,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.describe', true)
     static async describe(componentFolder: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(componentFolder, 'component');
         const componentName = componentFolder.component.devfileData.devfile.metadata.name;
         const devfilePath = componentFolder.component.devfilePath;
 
@@ -865,12 +877,14 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.revealContextInExplorer')
     public static async revealContextInExplorer(context: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(context, 'component');
         await commands.executeCommand('workbench.view.explorer');
         await commands.executeCommand('revealInExplorer', context.contextPath);
     }
 
     @vsCommand('openshift.component.deploy')
     public static async deploy(context: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(context, 'component');
         const componentName = context.component.devfileData.devfile.metadata.name;
 
         try {
@@ -911,6 +925,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.undeploy')
     public static async undeploy(context: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(context, 'component');
         const componentName = context.component.devfileData.devfile.metadata.name;
 
         const response = await window.showWarningMessage(
@@ -954,6 +969,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.deleteConfigurationFiles')
     public static async deleteConfigurationFiles(context: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(context, 'component');
         const DELETE_CONFIGURATION = 'Delete Configuration';
         const CANCEL = 'Cancel';
         const response = await window.showWarningMessage(`Are you sure you want to delete the configuration for the component ${context.contextPath}?\nOpenShift Toolkit will no longer recognize the project as a component.`, DELETE_CONFIGURATION, CANCEL);
@@ -965,6 +981,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.deleteSourceFolder')
     public static async deleteSourceFolder(context: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(context, 'component');
         const DELETE_SOURCE_FOLDER = 'Delete Source Folder';
         const CANCEL = 'Cancel';
         const response = await window.showWarningMessage(`Are you sure you want to delete the folder containing the source code for ${context.contextPath}?`, DELETE_SOURCE_FOLDER, CANCEL);
@@ -985,6 +1002,7 @@ export class Component extends OpenShiftItem {
 
     @vsCommand('openshift.component.commands.command.run', true)
     static async runComponentCommand(componentFolder: ComponentWorkspaceFolder): Promise<void> {
+        requireArgument(componentFolder, 'component');
         const componentName = componentFolder.component.devfileData.devfile.metadata.name;
         if ('getCommand' in componentFolder) {
 

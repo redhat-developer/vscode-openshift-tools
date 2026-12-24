@@ -60,6 +60,20 @@ suite('openshift toolkit Extension', () => {
         expect(notRegisteredCommands.length).to.equal(0, `The following ${notRegisteredCommands.length} command handlers are not registered during activation: ${notRegisteredCommands}`);
     });
 
+    test('context-menu-only component commands are hidden from the Command Palette', () => {
+        const palette = packagejson.contributes.menus.commandPalette as { command: string; when?: string }[];
+        const hidden = [
+            'openshift.component.exitDevMode',
+            'openshift.component.showDevTerminal',
+            'openshift.component.dev.sync',
+        ];
+        hidden.forEach(command => {
+            const entry = palette.find(e => e.command === command);
+            expect(entry, `${command} missing from contributes.menus.commandPalette`).to.exist;
+            expect(entry?.when).to.equal('false', `${command} should be hidden from the Command Palette`);
+        });
+    });
+
     test('async command wrapper shows message returned from command', async () => {
         sandbox.stub<any, any>(vscode.window, 'showWarningMessage').resolves('Yes');
         const simStub = sandbox.stub(vscode.window, 'showInformationMessage');

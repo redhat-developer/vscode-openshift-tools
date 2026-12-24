@@ -31,6 +31,18 @@ export class VsCommandError extends Error {
     }
 }
 
+/**
+ * Guards a command handler against invocation without the required argument
+ * (Command Palette, keybindings, or programmatic `executeCommand` calls pass no arguments).
+ * Throws a {@link VsCommandError} so the failure is surfaced with a friendly message
+ * and classified as expected in telemetry.
+ */
+export function requireArgument<T>(value: T | undefined | null, name: string): asserts value is T {
+    if (value === undefined || value === null) {
+        throw new VsCommandError(`No ${name} selected. Select a ${name} and try again.`, `Missing required '${name}' argument`);
+    }
+}
+
 const vsCommands: VsCommand[] = [];
 
 function displayResult(result: string | undefined): void {

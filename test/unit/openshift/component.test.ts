@@ -26,6 +26,7 @@ import { Util as fsp } from '../../../src/util/utils';
 import { OpenShiftTerminalManager } from '../../../src/webview/openshift-terminal/openShiftTerminal';
 import { comp1Folder, comp2Folder } from '../../fixtures';
 import { DevfileCommandRunner } from '../../../src/devfile/devfileCommandRunner';
+import { VsCommandError } from '../../../src/vscommand';
 
 const { expect } = chai;
 chai.use(sinonChai);
@@ -735,5 +736,50 @@ suite('OpenShift/Component', function () {
                 expect(fakeTerminal.focusTerminal).calledOnce;
             });
         });
+    });
+
+    suite('missing component argument', () => {
+        const missing = undefined as unknown as ComponentWorkspaceFolder;
+        const guarded: [string, () => unknown][] = [
+            ['showDevTerminal', () => Component.showDevTerminal(missing)],
+            ['devOnPodman', () => Component.devOnPodman(missing)],
+            ['devOnPodmanManualRebuild', () => Component.devOnPodmanManualRebuild(missing)],
+            ['addBinding', () => Component.addBinding(missing)],
+            ['removeBinding', () => Component.removeBinding(missing)],
+            ['dev', () => Component.dev(missing)],
+            ['devManual', () => Component.devManual(missing)],
+            ['exitDevMode', () => Component.exitDevMode(missing)],
+            ['forceExitDevMode', () => Component.forceExitDevMode(missing)],
+            ['syncDevFiles', () => Component.syncDevFiles(missing)],
+            ['openInBrowser', () => Component.openInBrowser(missing)],
+            ['describe', () => Component.describe(missing)],
+            ['revealContextInExplorer', () => Component.revealContextInExplorer(missing)],
+            ['deploy', () => Component.deploy(missing)],
+            ['undeploy', () => Component.undeploy(missing)],
+            ['deleteConfigurationFiles', () => Component.deleteConfigurationFiles(missing)],
+            ['deleteSourceFolder', () => Component.deleteSourceFolder(missing)],
+            ['runComponentCommand', () => Component.runComponentCommand(missing)],
+        ];
+
+        setup(() => {
+            // Let the clusterRequired()/projectRequired() method wrappers pass through
+            // to the handler body instead of blocking on interactive login/namespace
+            // prompts that would otherwise time out in the unit test host.
+            sandbox.stub(Oc.prototype, 'canCreatePod').resolves(true);
+            sandbox.stub(Oc.prototype, 'getActiveProject').resolves(projectItem.name);
+        });
+
+        for (const [name, invoke] of guarded) {
+            test(`${name}() throws a friendly VsCommandError`, async () => {
+                let thrown: unknown;
+                try {
+                    await invoke();
+                } catch (err) {
+                    thrown = err;
+                }
+                expect(thrown).to.be.instanceOf(VsCommandError);
+                expect((thrown as Error).message).to.equal('No component selected. Select a component and try again.');
+            });
+        }
     });
 });
