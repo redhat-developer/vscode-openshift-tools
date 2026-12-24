@@ -6,6 +6,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import * as k8s from 'vscode-kubernetes-tools-api';
 import { createSandboxAPI, SBSignupResponse } from '../openshift/sandbox';
+import { getRedHatAccountSession } from '../util/redhatAccount';
 import { vsCommand } from '../vscommand';
 import ClusterViewLoader from '../webview/cluster/clusterViewLoader';
 
@@ -39,7 +40,7 @@ class RedHatTreeDataProvier implements vscode.TreeDataProvider<RedHatCloudItem> 
     }
 
     private async getTopLevelItems(): Promise<RedHatCloudItem[]> {
-        const sessionCheck = await vscode.authentication.getSession('redhat-account-auth', ['openid'], { createIfNone: false });
+        const sessionCheck = await getRedHatAccountSession({ createIfNone: false });
         if (sessionCheck) {
             const sandboxItem = await this.buildDevSandboxItem();
             const openshiftLocalItem = this.buildOpenshiftLocalItem();
@@ -95,7 +96,7 @@ class RedHatTreeDataProvier implements vscode.TreeDataProvider<RedHatCloudItem> 
 
     @vsCommand('openshift.sandbox.signup')
     static async signupForSandbox(): Promise<string> {
-        const authSession = await vscode.authentication.getSession('redhat-account-auth', ['openid'], { createIfNone: false });
+        const authSession = await getRedHatAccountSession({ createIfNone: false });
         if (authSession) {
             // eslint-disable-next-line dot-notation
             const signupResponse = await sandboxAPI.signUp(authSession['idToken'] as string);
@@ -121,7 +122,7 @@ class RedHatTreeDataProvier implements vscode.TreeDataProvider<RedHatCloudItem> 
 
     @vsCommand('cloud.redhat.login', false)
     static async loginToRedHatCloud(): Promise<void> {
-        const session = await vscode.authentication.getSession('redhat-account-auth', ['openid'], { createIfNone: true });
+        const session = await getRedHatAccountSession({ createIfNone: true });
         if (session) {
             await RedHatTreeDataProvier.refreshView();
         }
@@ -141,7 +142,7 @@ class RedHatTreeDataProvier implements vscode.TreeDataProvider<RedHatCloudItem> 
     }
 
     private static async getSandboxSignupStatus(): Promise<SBSignupResponse | undefined> {
-        const authSession = await vscode.authentication.getSession('redhat-account-auth', ['openid'], { createIfNone: false });
+        const authSession = await getRedHatAccountSession({ createIfNone: false });
         if (authSession) {
             // eslint-disable-next-line dot-notation
             return await sandboxAPI.getSignUpStatus(authSession['idToken'] as string);

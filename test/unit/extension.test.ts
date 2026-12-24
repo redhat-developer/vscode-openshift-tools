@@ -74,6 +74,11 @@ suite('openshift toolkit Extension', () => {
         });
     });
 
+    test('Red Hat Authentication is bundled as extensionPack, not a hard activation dependency', () => {
+        expect(packagejson.extensionPack).to.include('redhat.vscode-redhat-account');
+        expect((packagejson as { extensionDependencies?: string[] }).extensionDependencies ?? []).to.not.include('redhat.vscode-redhat-account');
+    });
+
     test('async command wrapper shows message returned from command', async () => {
         sandbox.stub<any, any>(vscode.window, 'showWarningMessage').resolves('Yes');
         const simStub = sandbox.stub(vscode.window, 'showInformationMessage');

@@ -6,13 +6,14 @@ import { CoreV1Api } from '@kubernetes/client-node';
 import { ChildProcess, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { authentication, AuthenticationSession, commands, ConfigurationTarget, Disposable, env, extensions, OutputChannel, Uri, ViewColumn, WebviewPanel, window, workspace } from 'vscode';
+import { AuthenticationSession, commands, ConfigurationTarget, Disposable, env, extensions, OutputChannel, Uri, ViewColumn, WebviewPanel, window, workspace } from 'vscode';
 import { CommandText } from '../../base/command';
 import { Cluster } from '../../openshift/cluster';
 import { createSandboxAPI } from '../../openshift/sandbox';
 import { ExtCommandTelemetryEvent } from '../../telemetry';
 import { ChildProcessUtil } from '../../util/childProcessUtil';
 import { ExtensionID } from '../../util/constants';
+import { getRedHatAccountSession } from '../../util/redhatAccount';
 import { vsCommand } from '../../vscommand';
 import { loadWebviewHtml } from '../common-ext/utils';
 import { OpenShiftTerminalManager } from '../openshift-terminal/openShiftTerminal';
@@ -26,7 +27,14 @@ async function clusterEditorMessageListener (event: any ): Promise<any> {
 
     let sessionCheck: AuthenticationSession;
     if (event.action?.startsWith('sandbox')) {
-        sessionCheck = await authentication.getSession('redhat-account-auth', ['openid'], { createIfNone: false });
+        try {
+            sessionCheck = await getRedHatAccountSession({ createIfNone: false });
+        } catch (err) {
+            // Never leave the webview waiting for an answer it will not get:
+            // log the unexpected auth failure and fall back to the login view.
+            channel.appendLine(`Unable to check Red Hat account session while handling '${event.action}': ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
+            sessionCheck = undefined;
+        }
         if(!sessionCheck && event.action !== 'sandboxLoginRequest') {
             void panel.webview.postMessage({action: 'sandboxPageLoginRequired'});
             return;
@@ -91,7 +99,7 @@ async function clusterEditorMessageListener (event: any ): Promise<any> {
         case 'sandboxLoginRequest': {
             const telemetryEventLogin = new ExtCommandTelemetryEvent('openshift.explorer.addCluster.sandboxLoginRequest');
             try {
-                const session: AuthenticationSession = await authentication.getSession('redhat-account-auth', ['openid'], { createIfNone: true });
+                const session: AuthenticationSession = await getRedHatAccountSession({ createIfNone: true });
                 if (session) {
                     await panel.webview.postMessage({action: 'sandboxPageDetectStatus'});
                 } else {

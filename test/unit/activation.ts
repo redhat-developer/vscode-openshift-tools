@@ -16,9 +16,18 @@ suite('Extension activation', function() {
             console.log('Installed extensions:', vscode.extensions.all.map(e => e.id));
         }
 
+        // "redhat.vscode-redhat-account" extension isn't required anymore
+        // This extension, if not installed, will be suggested for installation only
+        // when RH SSO Auth is going to be used to authenticate
         const accExt = vscode.extensions.getExtension('redhat.vscode-redhat-account');
-        assert.ok(accExt, 'Extension "redhat.vscode-redhat-account" not found');
-        await accExt.activate();
+        if (accExt) {
+            // ...but we still try activating it if it's already installed
+            await accExt.activate();
+        } else {
+            if (process.env.VERBOSE) {
+                console.log('Optional RH Account extension is NOT installed');
+            }
+        }
 
         const ext = vscode.extensions.getExtension('redhat.vscode-openshift-connector');
         assert.ok(ext, 'Extension "redhat.vscode-openshift-connector" not found');

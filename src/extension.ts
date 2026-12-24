@@ -5,7 +5,6 @@
 
 import { Context as KcuContext } from '@kubernetes/client-node/dist/config_types';
 import {
-    authentication,
     commands, Diagnostic, env, ExtensionContext, languages, QuickPickItemKind,
     StatusBarAlignment,
     StatusBarItem, TextDocument, window,
@@ -44,6 +43,7 @@ import { startTelemetry } from './telemetry';
 import { ToolsConfig } from './tools';
 import { TokenStore } from './util/credentialManager';
 import { getNamespaceKind, KubeConfigInfo } from './util/kubeUtils';
+import { getRedHatAccountSession } from './util/redhatAccount';
 import { setupWorkspaceDevfileContext } from './util/workspace';
 import { registerCommands } from './vscommand';
 import ClusterViewLoader from './webview/cluster/clusterViewLoader';
@@ -180,8 +180,11 @@ export async function activate(extensionContext: ExtensionContext): Promise<unkn
     disposable.push(...registerCommands());
     disposable.forEach((value) => extensionContext.subscriptions.push(value));
 
-    // activate "Sign in with Red Hat ..."
-    void authentication.getSession('redhat-account-auth', ['openid'], { silent: false });
+    // activate "Sign in with Red Hat ..." and surface an actionable prompt
+    // when the Red Hat Authentication extension is missing or disabled
+    void getRedHatAccountSession({ silent: false })
+        // eslint-disable-next-line no-console
+        .catch((err: unknown) => console.error('Red Hat account session warm-up failed:', err));
 
     const statusBarFunctions = function() {
         return commands.registerCommand('openshift.openStatusBar', async () => {
