@@ -5,21 +5,27 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { WebviewPanel } from 'vscode';
+import { parse } from 'yaml';
 import { DevfileInfo, DevfileRegistryInfo  } from '../../devfile-registry/devfileInfo';
 import { DevfileRegistry } from '../../devfile-registry/devfileRegistryWrapper';
 import * as NameValidator from '../../openshift/nameValidator';
 import { ValidationResult, ValidationStatus } from '../common/validationResult';
+
+const DEVFILE_CANDIDATES = ['devfile.yaml', 'devfile.yml', 'devfile.json', '.devfile.yaml', '.devfile.yml', '.devfile.json'];
 
 /**
  * Returns a ValidationResult indicating whether the project folder is valid.
  *
  * @param folder the parent folder
  * @param componentName the name of the component, which will be used for the child folder
+ * @param workspaceFolders physical paths of the current workspace folders, used to tell whether
+ * an existing component is part of the workspace and to detect duplicate component names
  * @returns a ValidationResult indicating whether the project folder is valid.
  */
 export async function isValidProjectFolder(
     folder: string,
-    componentName: string
+    componentName: string,
+    workspaceFolders?: string[]
 ): Promise<ValidationResult> {
     if (!folder) { // Folder cannot be Undefined
         return {
@@ -27,10 +33,24 @@ export async function isValidProjectFolder(
             message: 'Please specify a valid folder path'
         };
     }
+    if (!componentName || componentName.trim().length === 0) {
+        return {
+            status: ValidationStatus.error,
+            message: 'Please enter a component name.'
+        };
+    }
+
+    // Normalize to physical paths so symlinks/aliases resolve to the same identity
+    let physicalFolder = folder;
+    try {
+        physicalFolder = await fs.realpath(folder);
+    } catch {
+        // Folder doesn't exist yet - existence checks below treat it as non-existing
+    }
 
     let projectFolderExists = false;
     try {
-        const stats = await fs.stat(folder);
+        const stats = await fs.stat(physicalFolder);
         projectFolderExists = stats.isDirectory();
     } catch {
         // do nothing
@@ -39,14 +59,14 @@ export async function isValidProjectFolder(
     let projectFolderWritable = false;
     if (projectFolderExists) {
         try {
-            await fs.access(folder, fs.constants.W_OK);
+            await fs.access(physicalFolder, fs.constants.W_OK);
             projectFolderWritable = true;
         } catch {
             // do nothing
         }
     }
 
-    const childFolder = path.join(folder, componentName);
+    const childFolder = path.join(physicalFolder, componentName);
     let childFolderExists = false;
     if (projectFolderExists && projectFolderWritable) {
         try {
@@ -59,6 +79,7 @@ export async function isValidProjectFolder(
 
     let validationMessage: string;
     let validationStatus: ValidationStatus = ValidationStatus.ok;
+    let existingComponentNotInWorkspace: string;
     if (!projectFolderExists) {
         if (await canRecursivelyCreateProjectFolder(folder)) {
             validationStatus = ValidationStatus.warning;
@@ -71,13 +92,116 @@ export async function isValidProjectFolder(
         validationStatus = ValidationStatus.error;
         validationMessage = `Project folder ${folder} is not writable`;
     } else if (childFolderExists) {
-        validationStatus = ValidationStatus.error;
-        validationMessage = `There is already a folder ${componentName} in ${folder}`;
+        if (!await isDirectory(childFolder)) {
+            validationStatus = ValidationStatus.error;
+            validationMessage = `${childFolder} exists and is not a folder`;
+        } else if (await folderContainsComponent(childFolder)) {
+            validationStatus = ValidationStatus.error;
+            if (await isWorkspaceFolder(childFolder, workspaceFolders)) {
+                validationMessage = `A component already exists in ${childFolder} and is already in the workspace`;
+            } else {
+                existingComponentNotInWorkspace = childFolder;
+                validationMessage = `A component already exists in ${childFolder} but it is not in the workspace. It can be added to the workspace instead of creating a new component`;
+            }
+        } else {
+            const entries = await fs.readdir(childFolder);
+            if (entries.length === 0) {
+                if (await isWritable(childFolder)) {
+                    validationMessage = `Component will be created in existing folder ${childFolder}`;
+                } else {
+                    validationStatus = ValidationStatus.error;
+                    validationMessage = `Folder ${childFolder} is not writable`;
+                }
+            } else {
+                validationStatus = ValidationStatus.error;
+                validationMessage = `${childFolder} exists and is not empty`;
+            }
+        }
     } else {
         validationMessage = `Project will be created in ${childFolder}`;
     }
 
-    return { status: validationStatus, message: validationMessage };
+    if (validationStatus === ValidationStatus.ok) {
+        // A component with the same name in another physical folder of the workspace
+        const duplicate = await findComponentWithName(workspaceFolders, componentName, childFolder);
+        if (duplicate) {
+            validationStatus = ValidationStatus.warning;
+            validationMessage = `A component named '${componentName}' already exists in ${duplicate}`;
+        }
+    }
+
+    return { status: validationStatus, message: validationMessage, existingComponentNotInWorkspace };
+}
+
+async function isDirectory(target: string): Promise<boolean> {
+    try {
+        return (await fs.stat(target)).isDirectory();
+    } catch {
+        return false;
+    }
+}
+
+async function isWritable(target: string): Promise<boolean> {
+    try {
+        await fs.access(target, fs.constants.W_OK);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function folderContainsComponent(folder: string): Promise<boolean> {
+    for (const candidate of DEVFILE_CANDIDATES) {
+        try {
+            await fs.access(path.join(folder, candidate));
+            return true;
+        } catch {
+            // try next candidate
+        }
+    }
+    return false;
+}
+
+async function getComponentName(folder: string): Promise<string | undefined> {
+    for (const candidate of DEVFILE_CANDIDATES) {
+        try {
+            const content = await fs.readFile(path.join(folder, candidate), 'utf8');
+            return parse(content)?.metadata?.name;
+        } catch {
+            // try next candidate
+        }
+    }
+    return undefined;
+}
+
+async function isWorkspaceFolder(folder: string, workspaceFolders: string[]): Promise<boolean> {
+    const realFolder = await fs.realpath(folder).catch(() => folder);
+    return (await realpathPaths(workspaceFolders ?? [])).includes(realFolder);
+}
+
+async function findComponentWithName(
+    workspaceFolders: string[],
+    componentName: string,
+    excludeFolder: string
+): Promise<string | undefined> {
+    const excludeReal = await fs.realpath(excludeFolder).catch(() => excludeFolder);
+    for (const wsFolder of workspaceFolders ?? []) {
+        const wsReal = await fs.realpath(wsFolder).catch(() => wsFolder);
+        if (wsReal === excludeReal) continue;
+        if (await folderContainsComponent(wsFolder)) {
+            const name = await getComponentName(wsFolder);
+            if (name === componentName) return wsFolder;
+        }
+    }
+    return undefined;
+}
+
+async function realpathPaths(paths: string[]): Promise<string[]> {
+    const resolved: string[] = [];
+    for (const p of paths) {
+        resolved.push(await fs.realpath(p).catch(() => p));
+    }
+    return resolved;
 }
 
 /**

@@ -25,4 +25,10 @@ export type ValidationResult = {
      * A message explaining the status value
      */
     message: string;
+
+    /**
+     * Set when an existing component was found in the target folder but that folder
+     * is not part of the workspace. Used by the host to offer adding it to the workspace.
+     */
+    existingComponentNotInWorkspace?: string;
 };

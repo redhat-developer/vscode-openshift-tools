@@ -15,6 +15,7 @@ import { vsCommand } from '../../vscommand';
 import { isValidProjectFolder, sendDevfileForVersion, sendUpdatedCapabilities, sendUpdatedDevfileInfos, sendUpdatedRegistries, sendUpdatedTags, validateName, validatePortNumber } from '../common-ext/createComponentHelpers';
 import { loadWebviewHtml } from '../common-ext/utils';
 import { TemplateProjectIdentifier } from '../common/devfile';
+import { getWorkspaceFolderPaths, notifyExistingComponentNotInWorkspace, resetNotifiedComponentFolders } from '../common-ext/workspaceNotification';
 
 window.onDidChangeActiveColorTheme(function (editor: ColorTheme) {
     if (RegistryViewLoader.panel) {
@@ -56,7 +57,7 @@ async function devfileRegistryViewerMessageListener(event: any): Promise<any> {
             const portNumber: number = event.data.portNumber;
             const componentFolder = path.join(projectFolder, componentName);
             try {
-                await fs.mkdir(componentFolder);
+                await fs.mkdir(componentFolder, { recursive: true });
                 await initComponent({
                     name: componentName,
                     projectPath: componentFolder,
@@ -135,11 +136,12 @@ async function devfileRegistryViewerMessageListener(event: any): Promise<any> {
         }
         case 'isValidProjectFolder': {
             const { folder, componentName } = event.data;
-            const validationResult = await isValidProjectFolder(folder, componentName);
+            const validationResult = await isValidProjectFolder(folder, componentName, getWorkspaceFolderPaths());
             void RegistryViewLoader.panel.webview.postMessage({
                 action: 'isValidProjectFolder',
                 data: validationResult,
             });
+            await notifyExistingComponentNotInWorkspace(validationResult);
             break;
         }
 
@@ -239,6 +241,7 @@ export default class RegistryViewLoader implements Disposable {
             });
 
             RegistryViewLoader.panel.onDidDispose(() => {
+                resetNotifiedComponentFolders();
                 tagsSubscription.unsubscribe();
                 capabiliiesySubscription.unsubscribe();
                 registriesSubscription.unsubscribe();

@@ -39,6 +39,7 @@ import {
 } from '../common-ext/createComponentHelpers';
 import { loadWebviewHtml, validateGitURL } from '../common-ext/utils';
 import { TemplateProjectIdentifier } from '../common/devfile';
+import { getWorkspaceFolderPaths, notifyExistingComponentNotInWorkspace, resetNotifiedComponentFolders } from '../common-ext/workspaceNotification';
 
 type Message = {
     action: string;
@@ -95,6 +96,7 @@ export default class CreateComponentLoader {
 
         panel.onDidDispose(() => {
             void sendTelemetry('newComponentClosed');
+            resetNotifiedComponentFolders();
             tagsSubscription.unsubscribe();
             capabilitiesSubscription.unsubscribe();
             registriesSubscription.unsubscribe();
@@ -283,11 +285,12 @@ export default class CreateComponentLoader {
             }
             case 'isValidProjectFolder': {
                 const { folder, componentName } = message.data;
-                const validationResult = await isValidProjectFolder(folder, componentName);
+                const validationResult = await isValidProjectFolder(folder, componentName, getWorkspaceFolderPaths());
                 void CreateComponentLoader.panel.webview.postMessage({
                     action: 'isValidProjectFolder',
                     data: validationResult,
                 });
+                await notifyExistingComponentNotInWorkspace(validationResult);
                 break;
             }
             /**
@@ -460,13 +463,6 @@ export default class CreateComponentLoader {
                         helpText: response.helpText
                     }
                 });
-                break;
-            }
-            /**
-             * The panel requested to validate a folder path.
-             */
-            case 'validateFolderPath': {
-                await validateFolderPath(message.data);
                 break;
             }
             /**
@@ -689,25 +685,5 @@ async function isDevfileExists(uri: vscode.Uri): Promise<boolean> {
         } catch {
             return false;
         }
-    }
-}
-
-async function validateFolderPath(path: string) {
-    let isValid = true;
-    let helpText = '';
-    if ((await fs.stat(path)).isDirectory()) {
-        try {
-            await fs.access(path);
-        } catch {
-            isValid = false;
-            helpText = 'Please enter a valid directory path.';
-        }
-        await CreateComponentLoader.panel?.webview.postMessage({
-            action: 'validatedFolderPath',
-            data: {
-                isValid,
-                helpText,
-            },
-        });
     }
 }
