@@ -68,7 +68,6 @@ export function SetNameAndFolder(props: SetNameAndFolderProps) {
     const [componentParentFolder, setComponentParentFolder] = React.useState(props.initialComponentParentFolder);
     const [folderFieldStatus, setFolderFieldStatus] = React.useState(ValidationStatus.error);
     const [folderFieldErrorMessage, setFolderFieldErrorMessage] = React.useState('');
-    const [isFolderFieldInteracted, setFolderFieldInteracted] = React.useState(false);
 
     const [isAddToWorkspace, setAddToWorkspace] = React.useState(true);
 
@@ -118,6 +117,14 @@ export function SetNameAndFolder(props: SetNameAndFolderProps) {
         }
     }
 
+    // Register the message listener before posting any validation requests
+    React.useEffect(() => {
+        window.addEventListener('message', respondToMessage);
+        return () => {
+            window.removeEventListener('message', respondToMessage);
+        };
+    }, []);
+
     React.useEffect(() => {
         window.vscodeApi.postMessage({
             action: 'isValidProjectFolder',
@@ -129,13 +136,6 @@ export function SetNameAndFolder(props: SetNameAndFolderProps) {
     }, [componentParentFolder, componentName]);
 
     React.useEffect(() => {
-        window.addEventListener('message', respondToMessage);
-        return () => {
-            window.removeEventListener('message', respondToMessage);
-        };
-    }, []);
-
-    React.useEffect(() => {
         if (props.initialComponentName) {
             window.vscodeApi.postMessage({
                 action: 'validateComponentName',
@@ -143,18 +143,6 @@ export function SetNameAndFolder(props: SetNameAndFolderProps) {
             });
         }
     }, []);
-
-    React.useEffect(() => {
-        if (props.initialComponentParentFolder) {
-            window.vscodeApi.postMessage({
-                action: 'isValidProjectFolder',
-                data: {
-                    folder: props.initialComponentParentFolder,
-                    componentName,
-                },
-            });
-        }
-    }, [componentName]);
 
     React.useEffect(() => {
         if (props.devfile) {
@@ -213,7 +201,7 @@ export function SetNameAndFolder(props: SetNameAndFolderProps) {
                         setPortNumber={setPortNumber}
                     />
                 }
-                <FormControl fullWidth>
+                <FormControl fullWidth error={folderFieldStatus === ValidationStatus.error}>
                     <Stack direction="row" spacing={2}>
                         <TextField
                             fullWidth
@@ -222,10 +210,7 @@ export function SetNameAndFolder(props: SetNameAndFolderProps) {
                             onChange={(e) => {
                                 setComponentParentFolder((_) => e.target.value);
                             }}
-                            onClick={(e) => {
-                                setFolderFieldInteracted((_) => true);
-                            }}
-                            error={isFolderFieldInteracted && folderFieldStatus === ValidationStatus.error}
+                            error={folderFieldStatus === ValidationStatus.error}
                             color={folderFieldStatus === ValidationStatus.error ? 'error' :
                                     folderFieldStatus === ValidationStatus.warning ? 'warning' : 'primary'}
                             value={componentParentFolder}
@@ -248,8 +233,10 @@ export function SetNameAndFolder(props: SetNameAndFolderProps) {
                             The project will be created in a new subfolder under this folder
                         </FormHelperText>
                     )}
-                    {componentParentFolder && isComponentNameFieldValid && (
-                        <FormHelperText>{folderFieldErrorMessage}</FormHelperText>
+                    {folderFieldErrorMessage && (
+                        <FormHelperText sx={folderFieldStatus === ValidationStatus.warning ? { color: 'warning.main' } : undefined}>
+                            {folderFieldErrorMessage}
+                        </FormHelperText>
                     )}
                 </FormControl>
 
