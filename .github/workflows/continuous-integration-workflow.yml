@@ -32,6 +32,11 @@ jobs:
         os: [macos-latest, windows-latest, ubuntu-latest]
         node: [ 24 ]
 
+    env:
+      # Pinned OLM release used by the cluster setup below; bump together
+      # with the cache key in the fetch step.
+      OLM_VERSION: 'v0.19.1'
+
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
@@ -80,6 +85,44 @@ jobs:
             NODE_OPTIONS: --max_old_space_size=16384
         run: xvfb-run npm run test:coverage --silent
 
+      - name: Restore cached OLM release files
+        id: restore-olm
+        if: (success() || failure()) && runner.os == 'Linux'
+        uses: actions/cache/restore@v6
+        with:
+          path: /tmp/olm-release
+          key: olm-${{ env.OLM_VERSION }}
+
+      # install.sh applies crds.yaml/olm.yaml from the same release URL, so all
+      # three files are fetched together. A transient 503 previously piped an
+      # HTML error page into bash ("syntax error near '<'"); with -f and
+      # retries a persistent outage fails fast with a clear curl error.
+      - name: Fetch OLM release files
+        id: fetch-olm
+        if: (success() || failure()) && runner.os == 'Linux'
+        run: |
+          set -e
+          if [ ! -f /tmp/olm-release/install.sh ]; then
+            mkdir -p "/tmp/olm-release/${OLM_VERSION}"
+            base="https://github.com/operator-framework/operator-lifecycle-manager/releases/download/${OLM_VERSION}"
+            # URL path and local path differ: the YAMLs live in a <version>/
+            # subdirectory locally because install.sh appends it to its
+            # base_url argument.
+            curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors \
+              -o /tmp/olm-release/install.sh "$base/install.sh"
+            curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors \
+              -o "/tmp/olm-release/${OLM_VERSION}/crds.yaml" "$base/crds.yaml"
+            curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors \
+              -o "/tmp/olm-release/${OLM_VERSION}/olm.yaml" "$base/olm.yaml"
+          fi
+
+      - name: Save OLM release files cache
+        if: (success() || failure()) && runner.os == 'Linux' && steps.restore-olm.outputs.cache-hit != 'true' && steps.fetch-olm.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: /tmp/olm-release
+          key: ${{ steps.restore-olm.outputs.cache-primary-key }}
+
       # Non-cluster UI tests don't need Kind - run them before it starts so they
       # don't have to share the runner with an already-running local cluster.
       - name: Prepare UI Tests
@@ -102,7 +145,20 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run --server-args="-screen 0 1920x1080x24" npm run public-ui-test
 
+      - name: Restore kindest/node image cache
+        id: restore-kind-image
+        if: (success() || failure()) && runner.os == 'Linux'
+        uses: actions/cache/restore@v6
+        with:
+          path: /tmp/kindest-node-image.tar
+          key: kindest-node-v1.37.0   # keep in sync with node_image above
+
+      - name: Load kindest/node image
+        if: (success() || failure()) && runner.os == 'Linux' && steps.restore-kind-image.outputs.cache-hit == 'true'
+        run: docker load -i /tmp/kindest-node-image.tar
+
       - name: Start KinD cluster
+        id: start-kind
         if: (success() || failure()) && runner.os == 'Linux'
         uses: helm/kind-action@v1.15.2
         with:
@@ -110,10 +166,17 @@ jobs:
           node_image: kindest/node:v1.37.0
 
       - name: Configure cluster
-        if: (success() || failure()) && runner.os == 'Linux'
+        if: (success() || failure()) && runner.os == 'Linux' && steps.fetch-olm.outcome == 'success'
         run: |
-          curl -sL https://github.com/operator-framework/operator-lifecycle-manager/releases/download/v0.19.1/install.sh | bash -s v0.19.1
-          kubectl create -f https://operatorhub.io/install/cloudnative-pg.yaml
+          # install.sh's second argument is the base URL; it accepts a local
+          # directory holding <version>/crds.yaml and <version>/olm.yaml, so
+          # the pinned release is applied without touching github.com.
+          bash /tmp/olm-release/install.sh "${OLM_VERSION}" /tmp/olm-release
+
+          # Subscription vendored in the repo: the stable-v1 channel still
+          # resolves the current operator from the catalog, but cluster setup
+          # no longer depends on operatorhub.io being reachable.
+          kubectl create -f .github/ci/cloudnative-pg.yaml
 
           echo "Waiting for the CloudNativePG CSV to appear..."
           csv=""
@@ -187,6 +250,19 @@ jobs:
         with:
           path: /tmp/podman-test-image.tar.gz
           key: ${{ steps.restore-test-image.outputs.cache-primary-key }}
+
+      # kind only pulls when the image is absent locally (pullIfNotPresent runs
+      # docker inspect first), so loading the cached image skips Docker Hub.
+      - name: Export kindest/node image
+        if: (success() || failure()) && runner.os == 'Linux' && steps.restore-kind-image.outputs.cache-hit != 'true' && steps.start-kind.outcome == 'success'
+        run: docker save -o /tmp/kindest-node-image.tar kindest/node:v1.37.0
+
+      - name: Save kindest/node image cache
+        if: (success() || failure()) && runner.os == 'Linux' && steps.restore-kind-image.outputs.cache-hit != 'true' && steps.start-kind.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: /tmp/kindest-node-image.tar
+          key: ${{ steps.restore-kind-image.outputs.cache-primary-key }}
 
       # Runs regardless of whether the non-cluster UI tests passed - each npm script
       # launches its own fresh VS Code/browser session, so a crash or failure in the
