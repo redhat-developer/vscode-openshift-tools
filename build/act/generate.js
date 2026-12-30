@@ -30,6 +30,10 @@ const DROP_STEPS = [
     'Dependency Review',
     'Restore cached tool binaries',
     'Save tool binaries cache',
+    'Restore kindest/node image cache',
+    'Load kindest/node image',
+    'Export kindest/node image',
+    'Save kindest/node image cache',
     'Codecov',
     ARTIFACTS_STEP,
 ];
