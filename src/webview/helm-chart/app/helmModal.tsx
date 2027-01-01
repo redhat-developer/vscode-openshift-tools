@@ -42,7 +42,6 @@ export const HelmModal = React.forwardRef(
         const [installLoading, setInstallLoading] = React.useState<boolean>(false);
 
         const [selectedVersion, setSelectedVersion] = React.useState<Chart>(props.helmChart.chartVersions[0]);
-        const [isInteracted, setInteracted] = React.useState(false);
         const [yamlValues, setYAMLValues] = React.useState<string>('');
         const [yamlError, setYAMLError] = React.useState<string>(undefined);
 
@@ -107,7 +106,7 @@ export const HelmModal = React.forwardRef(
                 helperText = 'Only one version is available for the Helm Chart';
                 break;
             default:
-                if (isInteracted && !selectedVersion) {
+                if (!selectedVersion) {
                     helperText = 'Select a version';
                 }
                 break;
@@ -179,9 +178,6 @@ export const HelmModal = React.forwardRef(
                             onChange={(event) => {
                                 const chartVersion = props.helmChart.chartVersions.filter((chart) => chart.version === event.target.value).pop();
                                 setSelectedVersion(chartVersion);
-                            }}
-                            onClick={(_e) => {
-                                setInteracted(true);
                             }}
                             disabled={versions.length < 2}
                             error={isError}

@@ -54,11 +54,11 @@ export class HelmCommand implements Disposable {
         });
 
         //write temp yaml file for values
-        const tmpFolder = Uri.parse(await promisify(tmp.dir)());
-        const tempFilePath = path.join(tmpFolder.fsPath, `helmValues-${Date.now()}.yaml`);
+        const tmpFolder = await promisify(tmp.dir)();
+        const tempFilePath = path.join(tmpFolder, `helmValues-${Date.now()}.yaml`);
         fs.writeFileSync(tempFilePath, event.data.yamlValues, 'utf8');
 
-        void Progress.execFunctionWithProgress(`Installing the chart ${event.data.name}`, async () => {
+        await Progress.execFunctionWithProgress(`Installing the chart ${event.data.name}`, async () => {
             await Helm.installHelmChart(event.data.name, event.data.repoName, event.data.chartName, event.data.version, tempFilePath);
         }).then(() => {
             void panel.webview.postMessage({
@@ -70,17 +70,35 @@ export class HelmCommand implements Disposable {
             });
             OpenShiftExplorer.getInstance().refresh();
         }).catch((e) => {
-            const message: string = e.message;
+            if (e instanceof Helm.ReleaseNameConflictError) {
+                // Inline error on the Name field - also disables the Install
+                // button through the existing 'validatedName' handler; typing a
+                // new name re-validates and clears it.
+                void panel.webview.postMessage({
+                    action: 'validatedName',
+                    data: `${e.message}. Please choose a different name.`
+                });
+                // Reset the spinner and surface the reason in the status Alert.
+                void panel.webview.postMessage({
+                    action: 'installStatus',
+                    data: {
+                        chartName: event.data.chartName,
+                        error: true,
+                        message: 'Installation skipped: release name already exists'
+                    }
+                });
+                return;
+            }
             void panel.webview.postMessage({
                 action: 'installStatus',
                 data: {
                     chartName: event.data.chartName,
                     error: true,
-                    message: message.substring(message.indexOf('INSTALLATION FAILED:') + 'INSTALLATION FAILED:'.length)
+                    message: cleanInstallErrorMessage(e)
                 }
             });
         }).finally(() => {
-            fs.rm(tmpFolder.fsPath, { force: true, recursive: true }, undefined);
+            fs.rmSync(tmpFolder, { force: true, recursive: true });
         });
     }
 
@@ -90,6 +108,26 @@ export class HelmCommand implements Disposable {
         openedHelmChart.send(chartName);
         return Promise.resolve();
     }
+}
+
+/**
+ * Extracts a human-readable message from an install failure. Strips the
+ * "Exited with code N: " wrapper added by childProcessUtil and helm's own
+ * "INSTALLATION FAILED:" prefix when present - when the prefix is absent the
+ * message is kept intact (the previous implementation sliced off the first 20
+ * characters unconditionally). Never returns an empty string and never throws,
+ * so the webview always gets a usable message.
+ *
+ * @param e the error thrown by the install attempt
+ * @returns a message safe to show in the webview
+ */
+export function cleanInstallErrorMessage(e: unknown): string {
+    const raw = e instanceof Error ? e.message : String(e);
+    const withoutExit = raw.replace(/^Exited with code \d+:\s*/, '');
+    const marker = 'INSTALLATION FAILED:';
+    const idx = withoutExit.indexOf(marker);
+    const cleaned = (idx >= 0 ? withoutExit.slice(idx + marker.length) : withoutExit).trim();
+    return cleaned || raw;
 }
 
 async function helmChartMessageListener(event: any): Promise<void> {
