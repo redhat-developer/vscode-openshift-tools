@@ -21,6 +21,18 @@ export type HelmRelease = {
 };
 
 /**
+ * Thrown when an install is requested for a release name that already exists
+ * in the target namespace, detected before any chart download or cluster
+ * mutation takes place.
+ */
+export class ReleaseNameConflictError extends Error {
+    constructor(public readonly releaseName: string, public readonly namespace?: string) {
+        super(`A release named '${releaseName}' already exists in namespace '${namespace ?? 'the current namespace'}'`);
+        this.name = 'ReleaseNameConflictError';
+    }
+}
+
+/**
  * Returns a list of all Helm releases in the current namespace on the current cluster.
  *
  * @returns a list of all Helm releases in the current namespace on the current cluster
@@ -75,6 +87,9 @@ export async function syncHelmRepo(repoName: string): Promise<CliExitData> {
  * @param chartName the name of the chart to install
  * @param version the version of the chart to use for the release
  * @returns the CLI output data from running the necessary command
+ * @throws {ReleaseNameConflictError} if a release with the same name already
+ * exists in the target namespace - fails open when the release list cannot be
+ * retrieved, leaving the install to report its own error as before
  */
 export async function installHelmChart(
     name: string,
@@ -84,6 +99,10 @@ export async function installHelmChart(
     yamlFilePath: string,
     namespace?: string
 ): Promise<CliExitData> {
+    const conflict = (await getHelmReleases(namespace)).find((release) => release.name === name);
+    if (conflict) {
+        throw new ReleaseNameConflictError(name, conflict.namespace);
+    }
     await syncHelmRepo(repoName);
     return await CliChannel.getInstance().executeTool(
         HelmCommands.installHelmChart(name, repoName, chartName, version, yamlFilePath, namespace)

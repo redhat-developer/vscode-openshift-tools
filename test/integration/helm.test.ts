@@ -61,6 +61,16 @@ suite('helm integration', function () {
         expect(sampleChartRelease).to.exist;
     });
 
+    test('rejects installing over an existing release name', async function () {
+        let caught: unknown;
+        try {
+            await Helm.installHelmChart(RELEASE_NAME, REPO_NAME, CHART_NAME, CHART_VERSION, undefined, HELM_NAMESPACE);
+        } catch (e) {
+            caught = e;
+        }
+        expect(caught).to.be.instanceOf(Helm.ReleaseNameConflictError);
+    });
+
     test('uninstalls a release', async function () {
         await Helm.unInstallHelmChart(RELEASE_NAME, HELM_NAMESPACE);
         const releases = await Helm.getHelmReleases(HELM_NAMESPACE);
